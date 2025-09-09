@@ -5,8 +5,6 @@
   <title>Galactic Pulse – Game Space</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Order: background override first, then base styles, then inline custom -->
-  <link rel="stylesheet" href="gameSpaceBackgroundOverride.css">
   <link rel="stylesheet" href="gameSpaceStyles.css">
   <style>
     html,body {
@@ -100,20 +98,11 @@
       justify-content:center;
       align-items:center;
     }
-    /* UPDATED inner background: dark gradient overlay + in.png */
     #gameCanvas {
       display:block;
       width:100%;
       height:100%;
-      background:
-        linear-gradient(
-          180deg,
-          rgba(0,18,32,0.55) 0%,
-          rgba(0,14,28,0.60) 45%,
-          rgba(0,10,24,0.70) 100%
-        ),
-        url('assets/backgrounds/in.png') center center / cover no-repeat #000;
-      image-rendering: pixelated;
+      background:radial-gradient(circle at 50% 50%, #0b1c2c, #05080f);
     }
 
     #stageBanner {
@@ -271,15 +260,9 @@
     const canvas = document.getElementById('gameCanvas');
     const gameArea = document.getElementById('gameArea');
     const ctx = canvas.getContext('2d');
-
-    // Load Boss image
+    // Load Boss image from assets folder
     const bossImg = new Image();
     bossImg.src = 'assets/Boss.png';
-
-    // Player ship sprite
-    const shipImg = new Image();
-    shipImg.src = 'assets/ship.png'; // Adjust path if different
-
     function resize() {
       canvas.width = gameArea.clientWidth;
       canvas.height = gameArea.clientHeight;
@@ -287,20 +270,102 @@
     resize();
     window.addEventListener('resize', resize);
 
+
+    /**********************************
+     * Underwater Spiral Current Start *
+     **********************************/
+    // Spiral Current System
+    let spiralCurrents = [];
+    let nextSpiralIn = 120; // frames until next spawn
+
+    function spawnRandomSpiral() {
+      const minRadius = 60, maxRadius = 180;
+      const minStrength = 8, maxStrength = 18;
+      const minTTL = 180, maxTTL = 360; // 3-6 seconds
+
+      // Random center, not too close to the edge
+      const margin = maxRadius + 30;
+      const x = Math.random() * (canvas.width - 2 * margin) + margin;
+      const y = Math.random() * (canvas.height - 2 * margin) + margin;
+      const radius = Math.random() * (maxRadius - minRadius) + minRadius;
+      const strength = Math.random() * (maxStrength - minStrength) + minStrength;
+      const direction = Math.random() < 0.5 ? 1 : -1;
+      const ttl = Math.random() * (maxTTL - minTTL) + minTTL;
+
+      spiralCurrents.push({
+        active: true,
+        center: { x, y },
+        radius,
+        strength,
+        direction,
+        ttl
+      });
+    }
+
+    function drawSpirals() {
+      spiralCurrents.forEach(s => {
+        if (!s.active) return;
+        ctx.save();
+        ctx.globalAlpha = 0.17;
+        ctx.beginPath();
+        ctx.arc(s.center.x, s.center.y, s.radius, 0, 2 * Math.PI);
+        ctx.fillStyle = "#49dbe7";
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Draw spiral arrows
+        ctx.strokeStyle = "#197fa1";
+        ctx.lineWidth = 3;
+        for (let a = 0; a < 2 * Math.PI; a += Math.PI / 3) {
+          let r = s.radius * 0.7;
+          let x = s.center.x + r * Math.cos(a);
+          let y = s.center.y + r * Math.sin(a);
+          let angle = a + (s.direction * Math.PI / 2.5);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(
+            x + 25 * Math.cos(angle),
+            y + 25 * Math.sin(angle)
+          );
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+    /********************************
+     * Underwater Spiral Current End *
+     ********************************/
+
     /********************
      * Core State Model *
      ********************/
     const CONFIG = {
-      player:{ baseSpeed:300, baseFireRate:0.28, baseBulletSpeed:520, baseDamage:1, hp:7 },
+      player:{ baseSpeed:300, baseFireRate:0.28, baseBulletSpeed:520, baseDamage:1, hp:15 }, // Changed from 7 to 15
       enemy:{
-        normal:{ size:60, speedY:90, horizSpeed:160, fireMin:1.2, fireMax:2.4, hp:1, bulletSpeed:300, score:10 },
+        normal:{ size:40, speedY:90, horizSpeed:160, fireMin:1.2, fireMax:2.4, hp:1, bulletSpeed:300, score:10 },
         tank:{ size:54, speedY:60, horizSpeed:110, fireMin:1.4, fireMax:2.2, hp:3, bulletSpeed:330, score:15 },
         orbiter:{ size:45, speedY:85, horizSpeed:130, fireMin:1.6, fireMax:3.0, hp:2, bulletSpeed:300, score:18, burstCount:5 },
-        boss:{ size:110, speedY:55, horizSpeed:90, fireMin:1.2, fireMax:2.0, hp:50, bulletSpeed:260, score:120 }
+        boss:{
+          size:180,
+          speedY:60,
+          horizSpeed:90,
+          fireMin:1.2,
+          fireMax:2.0,
+          hp:100,
+          bulletSpeed:300,
+          score:120
+        },
+        chaser: {
+          size: 38,
+          speedY: 120,
+          horizSpeed: 160,
+          hp: 2,
+          score: 22
+        }
       },
       stage:{
-        baseEnemyCount:5,
-        enemyCountGrowth:2,
+        baseEnemyCount:7, // Increased from 5 to 7
+        enemyCountGrowth:4, // Increased from 2 to 4
         tankUnlock:3,
         orbiterUnlock:5,
         bossStart:7,
@@ -310,26 +375,12 @@
     };
 
     const player = {
-      x:0,y:0,size:75,vx:0,vy:0,aimFireTimer:0,
+      x:0,y:0,size:42,vx:0,vy:0,aimFireTimer:0,
       hp:CONFIG.player.hp,maxHp:CONFIG.player.hp,score:0,
-      base:{
-        speed:CONFIG.player.baseSpeed,
-        fireRate:CONFIG.player.baseFireRate,
-        bulletSpeed:CONFIG.player.baseBulletSpeed,
-        damage:CONFIG.player.baseDamage
-      },
-      mods:{
-        speedPct:0,
-        fireRateReductionPct:0,
-        bulletSpeedPct:0,
-        damageFlat:0,
-        maxHpFlat:0,
-        multiShot:false,
-        pierce:false
-      },
+      base:{ speed:CONFIG.player.baseSpeed, fireRate:CONFIG.player.baseFireRate, bulletSpeed:CONFIG.player.baseBulletSpeed, damage:CONFIG.player.baseDamage },
+      mods:{ speedPct:0, fireRateReductionPct:0, bulletSpeedPct:0, damageFlat:0, maxHpFlat:0, multiShot:false, pierce:false },
       effective:{}
     };
-
     function computeEffective(){
       player.effective.speed = player.base.speed*(1+player.mods.speedPct);
       const interval = player.base.fireRate*(1 - Math.min(player.mods.fireRateReductionPct,0.6));
@@ -355,8 +406,7 @@
     /****************
      * Game Objects *
      ****************/
-    let stage = 1, stageActive = false, stageBannerVisible = false,
-        bannerTimer = 0, lastTime = performance.now();
+    let stage = 1, stageActive = false, showingStageBanner = false, bannerTimer = 0, lastTime = performance.now();
     let projectiles = [], enemyProjectiles = [], enemies = [], gameOver = false;
 
     function resetPlayerPosition(){
@@ -367,57 +417,85 @@
 
     function spawnStageEnemies(){
       enemies.length = 0;
-      if (stage >= CONFIG.stage.bossStart &&
-         ((stage - CONFIG.stage.bossStart) % CONFIG.stage.bossEvery === 0)) {
+      // Boss logic
+      if (stage >= CONFIG.stage.bossStart && ((stage - CONFIG.stage.bossStart) % CONFIG.stage.bossEvery === 0)) {
         // Boss stage
         let bossCount = 1 + Math.floor((stage - CONFIG.stage.bossStart) / CONFIG.stage.bossEvery);
         for (let i = 0; i < bossCount; i++) {
           const def = CONFIG.enemy.boss;
-            enemies.push({
-              type:'boss',
-              x: canvas.width/(bossCount+1)*(i+1),
-              y:80,
-              size:def.size,
-              targetY:120,
-              speedY:def.speedY,
-              speedX:(Math.random()<0.5?-1:1)*def.horizSpeed,
-              fireTimer: randRange(def.fireMin, def.fireMax),
-              fireMin:def.fireMin, fireMax:def.fireMax,
-              hp:def.hp,
-              maxHp:def.hp,
-              bulletSpeed:def.bulletSpeed,
-              score:def.score,
-              laserTimer: 2.5 + Math.random()*2,
-              laserActive:false,
-              laserDuration:0.7
-            });
+          enemies.push({
+            type: 'boss',
+            x: canvas.width / (bossCount + 1) * (i + 1),
+            y: 80,
+            size: def.size,
+            targetY: 120,
+            speedY: def.speedY,
+            speedX: (Math.random() < 0.5 ? -1 : 1) * def.horizSpeed,
+            // Make boss attack faster as stage increases
+            fireTimer: randRange(
+              Math.max(def.fireMin * Math.pow(0.96, stage-1), 0.3),
+              Math.max(def.fireMax * Math.pow(0.96, stage-1), 0.5)
+            ),
+            fireMin: Math.max(def.fireMin * Math.pow(0.96, stage-1), 0.3),
+            fireMax: Math.max(def.fireMax * Math.pow(0.96, stage-1), 0.5),
+            hp: def.hp,
+            maxHp: def.hp,
+            bulletSpeed: def.bulletSpeed,
+            score: def.score,
+            laserTimer: 2.5 + Math.random() * 2, // Laser attack timer
+            laserActive: false,
+            laserDuration: 0.7
+          });
         }
         return;
       }
+      // Normal enemies
       const count = CONFIG.stage.baseEnemyCount + (stage-1)*CONFIG.stage.enemyCountGrowth;
       for(let i=0;i<count;i++){
-        let type='normal';
-        if(stage > CONFIG.stage.orbiterUnlock && Math.random()<0.30) {
-          type='orbiter';
-        } else if(stage > CONFIG.stage.tankUnlock && Math.random()<0.35) {
-          type='tank';
+        let type = 'normal';
+        if(stage > CONFIG.stage.orbiterUnlock && Math.random() < 0.30){
+          type = 'orbiter';
+        } else if(stage > CONFIG.stage.tankUnlock && Math.random() < 0.35){
+          type = 'tank';
+        }
+        // Add chaser enemy after stage 4
+        if(stage > 4 && Math.random() < 0.22){
+          type = 'chaser';
         }
         const def = CONFIG.enemy[type];
-        enemies.push({
-          type,
-          x:60 + Math.random()*(canvas.width-120),
-          y:-(Math.random()*200+40),
-          size:def.size,
-          targetY:40 + Math.random()*(canvas.height*0.28),
-          speedY:def.speedY,
+        // Make enemies attack faster as stage increases
+        const fireMin = Math.max(def.fireMin * Math.pow(0.96, stage-1), 0.3);
+        const fireMax = Math.max(def.fireMax * Math.pow(0.96, stage-1), 0.5);
+        if(type === 'chaser'){
+          enemies.push({
+            type,
+            x: 60 + Math.random()*(canvas.width-120),
+            y: -(Math.random()*200 + 40),
+            size: def.size,
+            targetY: 40 + Math.random()*(canvas.height*0.28),
+            speedY: def.speedY,
+            speedX: def.horizSpeed,
+            hp: def.hp,
+            score: def.score,
+            chasing: true
+          });
+        } else {
+          enemies.push({
+            type,
+            x: 60 + Math.random()*(canvas.width-120),
+            y: -(Math.random()*200 + 40),
+            size:def.size,
+            targetY: 40 + Math.random()*(canvas.height*0.28),
+            speedY:def.speedY,
             speedX:(Math.random()<0.5?-1:1)*def.horizSpeed,
-          fireTimer:randRange(def.fireMin,def.fireMax),
-          fireMin:def.fireMin, fireMax:def.fireMax,
-          hp:def.hp,
-          bulletSpeed:def.bulletSpeed,
-          score:def.score,
-          burstCount:def.burstCount || 0
-        });
+            fireTimer: randRange(fireMin, fireMax),
+            fireMin: fireMin, fireMax: fireMax,
+            hp:def.hp,
+            bulletSpeed:def.bulletSpeed,
+            score:def.score,
+            burstCount:def.burstCount || 0
+          });
+        }
       }
     }
 
@@ -426,7 +504,7 @@
      *********************/
     function randRange(min,max){ return min + Math.random()*(max-min); }
     function circleCollide(ax,ay,ar,bx,by,br){
-      const dx=ax-bx, dy=ay-by;
+      const dx = ax-bx, dy = ay-by;
       return dx*dx + dy*dy <= (ar+br)*(ar+br);
     }
 
@@ -435,15 +513,16 @@
      ********************/
     const powerUpStacks = {};
     const powerUps = [
-      { id:'engine_tune', name:'Engine Tune', rarity:'common',   maxStacks:4, desc:'+12% Speed',           apply(){ player.mods.speedPct += 0.12; computeEffective(); } },
-      { id:'charged_coils', name:'Charged Coils', rarity:'common', maxStacks:3, desc:'-12% Fire Interval',  apply(){ player.mods.fireRateReductionPct += 0.12; computeEffective(); } },
-      { id:'reinforced_plating', name:'Reinforced Plating', rarity:'common', maxStacks:3, desc:'+2 Max HP', apply(){ player.mods.maxHpFlat += 2; computeEffective(); } },
-      { id:'compressed_slugs', name:'Compressed Slugs', rarity:'uncommon', maxStacks:3, desc:'+1 Damage',   apply(){ player.mods.damageFlat += 1; computeEffective(); } },
+      { id:'engine_tune', name:'Engine Tune', rarity:'common', maxStacks:4, desc:'+12% Speed', apply(){ player.mods.speedPct += 0.12; computeEffective(); } },
+      { id:'charged_coils', name:'Charged Coils', rarity:'common', maxStacks:3, desc:'-12% Fire Interval', apply(){ player.mods.fireRateReductionPct += 0.12; computeEffective(); } },
+      { id:'reinforced_plating', name:'Reinforced Plating', rarity:'common', maxStacks:3, desc:'+5 Max HP', apply(){ player.mods.maxHpFlat += 5; computeEffective(); } },
+      { id:'compressed_slugs', name:'Compressed Slugs', rarity:'uncommon', maxStacks:3, desc:'+1 Damage', apply(){ player.mods.damageFlat += 1; computeEffective(); } },
       { id:'hyper_barrels', name:'Hyper Barrels', rarity:'uncommon', maxStacks:3, desc:'+18% Bullet Speed', apply(){ player.mods.bulletSpeedPct += 0.18; computeEffective(); } },
       { id:'multi_emitter', name:'Multi Emitter', rarity:'rare', maxStacks:1, desc:'Shoot +2 extra spread shots', apply(){ player.mods.multiShot = true; } },
       { id:'phase_rounds', name:'Phase Rounds', rarity:'rare', maxStacks:1, desc:'Projectiles pierce one enemy', apply(){ player.mods.pierce = true; } },
       { id:'overdrive_matrix', name:'Overdrive Matrix', rarity:'epic', maxStacks:1, desc:'+25% Speed & -20% Fire Interval', apply(){ player.mods.speedPct += .25; player.mods.fireRateReductionPct += .20; computeEffective(); } },
-      { id:'extra_projectile', name:'Extra Projectile', rarity:'uncommon', maxStacks:3, desc:'Shoot +1 projectile', apply(){ player.mods.extraProjectiles = (player.mods.extraProjectiles||0)+1; } }
+      // New Power-Up: Extra Projectile
+      { id:'extra_projectile', name:'Extra Projectile', rarity:'uncommon', maxStacks:3, desc:'Shoot +1 projectile', apply(){ player.mods.extraProjectiles = (player.mods.extraProjectiles||0) + 1; } }
     ];
     const rarityWeights = { common:60, uncommon:25, rare:12, epic:3 };
 
@@ -464,8 +543,8 @@
       return picks;
     }
 
-    const draftOverlay  = document.getElementById('draftOverlay');
-    const draftCardsWrap= document.getElementById('draftCards');
+    const draftOverlay = document.getElementById('draftOverlay');
+    const draftCardsWrap = document.getElementById('draftCards');
     const draftStageNum = document.getElementById('draftStageNum');
 
     function openDraft(){
@@ -486,6 +565,11 @@
           pu.apply();
           powerUpStacks[pu.id]=(powerUpStacks[pu.id]||0)+1;
           rebuildPills();
+          // Play powerup sound
+          if (powerupSound) {
+            powerupSound.currentTime = 0;
+            powerupSound.play();
+          }
           closeDraft();
         };
         draftCardsWrap.appendChild(card);
@@ -528,6 +612,7 @@
     }
 
     const stageBanner=document.getElementById('stageBanner');
+    let stageBannerVisible=false;
     function showStageBanner(){ stageBanner.textContent='Stage '+stage; stageBanner.style.display='flex'; stageBannerVisible=true; bannerTimer=2.2; }
     function hideStageBanner(){ stageBanner.style.display='none'; stageBannerVisible=false; }
 
@@ -538,6 +623,25 @@
     function pauseAfterClear(){ stageActive=false; openDraft(); }
     function resumeStage(){ stageActive=false; showStageBanner(); }
     function onStageCleared(){ stage++; pauseAfterClear(); }
+
+    const deathSound = new Audio('sounds/dead.mp3');
+    const bgMusic = new Audio('sounds/bgmusic.mp3');
+    bgMusic.loop = true;
+
+    // Try to autoplay on load (will work if user interacted on menu)
+    bgMusic.play().catch(() => {
+      // If autoplay fails, start on first user interaction
+      function startBGMusic() {
+        if (bgMusic.paused) {
+          bgMusic.currentTime = 0;
+          bgMusic.play();
+        }
+        window.removeEventListener('pointerdown', startBGMusic);
+        window.removeEventListener('keydown', startBGMusic);
+      }
+      window.addEventListener('pointerdown', startBGMusic);
+      window.addEventListener('keydown', startBGMusic);
+    });
 
     function endRun(){
       gameOver=true;
@@ -559,38 +663,55 @@
         pills.appendChild(el);
       });
       document.getElementById('gameOverOverlay').classList.add('active');
+
+      // Play death sound
+      if (deathSound) {
+        deathSound.currentTime = 0;
+        deathSound.play();
+      }
+      // Stop background music
+      if (!bgMusic.paused) {
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
+      }
     }
 
     document.getElementById('restartBtn').onclick=()=>{
-      stage=1; player.score=0; player.hp=CONFIG.player.hp;
-      player.mods={ speedPct:0, fireRateReductionPct:0, bulletSpeedPct:0, damageFlat:0, maxHpFlat:0, multiShot:false, pierce:false };
-      computeEffective();
-      for(const k in powerUpStacks) delete powerUpStacks[k];
-      rebuildPills();
-      enemies.length=0; projectiles.length=0; enemyProjectiles.length=0;
-      gameOver=false;
-      document.getElementById('gameOverOverlay').classList.remove('active');
-      resetPlayerPosition();
-      showStageBanner();
+      location.reload();
     };
+
+    // Add this near the top of your script, after variable declarations:
+    const shootSound = new Audio('sounds/shoot.mp3');
+    const powerupSound = new Audio('sounds/powerup.mp3');
 
     /**********************
      * Shooting Functions *
      **********************/
-    canvas.addEventListener('click', () => { if(stageActive) attemptShoot(); });
+    canvas.addEventListener('click', e => { if(stageActive) attemptShoot(); });
     function attemptShoot(){
       if(player.aimFireTimer>0) return;
       firePlayerProjectiles();
       player.aimFireTimer = player.effective.fireInterval;
+      // Play shoot sound
+      if (shootSound) {
+        shootSound.currentTime = 0;
+        shootSound.play();
+      }
     }
     function firePlayerProjectiles(){
       const extra = player.mods.extraProjectiles || 0;
-      let baseAngles = player.mods.multiShot ? [-0.18,0,0.18] : [0];
+      let baseAngles = [];
+      if(player.mods.multiShot){
+        baseAngles = [-0.18, 0, 0.18];
+      } else {
+        baseAngles = [0];
+      }
+      // Add extra projectiles, spread evenly
       const total = baseAngles.length + extra;
-      const spread = 0.36;
-      if(total > 1){
-        for(let i=0;i<total;i++){
-          const angle = -spread/2 + (spread/(total-1))*i;
+      let spread = 0.36; // total spread angle in radians
+      if (total > 1) {
+        for(let i=0; i<total; i++){
+          let angle = -spread/2 + (spread/(total-1))*i;
           projectiles.push({
             x:player.x,
             y:player.y - player.size/2,
@@ -603,6 +724,7 @@
           });
         }
       } else {
+        // Only one projectile
         projectiles.push({
           x:player.x,
           y:player.y - player.size/2,
@@ -620,33 +742,48 @@
      * Enemy Firing  *
      *****************/
     function enemyFire(e){
+      // Calculate projectile damage scaling with stage
+      const projectileDamage = 1 + (stage - 1);
+
       if(e.type==='normal'){
-        enemyProjectiles.push({ x:e.x, y:e.y + e.size/2, vx:0, vy:e.bulletSpeed*0.8, r:5 });
+        enemyProjectiles.push({
+          x:e.x, y:e.y + e.size/2,
+          vx:0, vy:e.bulletSpeed*0.8,
+          r:5,
+          damage: projectileDamage
+        });
       } else if(e.type==='tank'){
-        const base=e.bulletSpeed*0.75, ang=0.35;
-        enemyProjectiles.push({ x:e.x-16, y:e.y + e.size/2, vx: base*Math.sin(-ang), vy: base*Math.cos(ang), r:5 });
-        enemyProjectiles.push({ x:e.x+16, y:e.y + e.size/2, vx: base*Math.sin(ang),  vy: base*Math.cos(ang),  r:5 });
+        const base = e.bulletSpeed*0.75;
+        const ang = 0.35;
+        enemyProjectiles.push({ x:e.x-16, y:e.y + e.size/2, vx: base*Math.sin(-ang), vy: base*Math.cos(ang), r:5, damage: projectileDamage });
+        enemyProjectiles.push({ x:e.x+16, y:e.y + e.size/2, vx: base*Math.sin(ang),  vy: base*Math.cos(ang), r:5, damage: projectileDamage });
       } else if(e.type==='orbiter'){
-        const count=e.burstCount||5, speed=e.bulletSpeed;
+        // Radial burst (5-way)
+        const count = e.burstCount || 5;
+        const speed = e.bulletSpeed; // 300 px/s
         for(let i=0;i<count;i++){
-          const angle=(Math.PI*2/count)*i;
-          enemyProjectiles.push({
-            x:e.x,y:e.y,
-            vx:speed*Math.cos(angle),
-            vy:speed*Math.sin(angle),
-            r:5
-          });
+          const angle = (Math.PI*2/count)*i;
+            enemyProjectiles.push({
+              x:e.x,
+              y:e.y,
+              vx: speed * Math.cos(angle),
+              vy: speed * Math.sin(angle),
+              r:5,
+              damage: projectileDamage
+            });
         }
       } else if(e.type==='boss'){
-        const spread=0.28;
+        // Boss fires 3 bullets in a spread
+        const spread = 0.28;
         for(let i=-1;i<=1;i++){
-          const angle=i*spread;
+          const angle = i * spread;
           enemyProjectiles.push({
-            x:e.x,
-            y:e.y + e.size/2 - 10,
-            vx:e.bulletSpeed*Math.sin(angle),
-            vy:e.bulletSpeed*Math.cos(angle),
-            r:10
+            x: e.x,
+            y: e.y + e.size/2 - 10,
+            vx: e.bulletSpeed * Math.sin(angle),
+            vy: e.bulletSpeed * Math.cos(angle),
+            r: 10,
+            damage: projectileDamage
           });
         }
       }
@@ -672,35 +809,82 @@
       }
 
       // Player movement
-      player.vx = player.vy = 0;
-      if(keys.w) player.vy -= 1;
-      if(keys.s) player.vy += 1;
-      if(keys.a) player.vx -= 1;
-      if(keys.d) player.vx += 1;
-      const mag = Math.hypot(player.vx, player.vy);
+      player.vx=player.vy=0;
+      if(keys.w) player.vy-=1;
+      if(keys.s) player.vy+=1;
+      if(keys.a) player.vx-=1;
+      if(keys.d) player.vx+=1;
+      const mag=Math.hypot(player.vx,player.vy);
       if(mag>0){ player.vx/=mag; player.vy/=mag; }
-
       player.x += player.vx*player.effective.speed*dt;
       player.y += player.vy*player.effective.speed*dt;
       player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
       player.y = Math.max(player.size/2+20, Math.min(canvas.height - player.size/2, player.y));
+
+       nextSpiralIn--;
+      if (nextSpiralIn <= 0) {
+        spawnRandomSpiral();
+        nextSpiralIn = Math.random() * 80 + 80; // next in 1.3s to 2.7s
+      }
+      // Update TTL and remove expired
+      spiralCurrents.forEach(s => { s.ttl--; });
+      spiralCurrents = spiralCurrents.filter(s => s.ttl > 0);
+
+      // Apply spiral force to player
+      spiralCurrents.forEach(s => {
+        if (!s.active) return;
+        // Distance to spiral center
+        const dx = player.x - s.center.x;
+        const dy = player.y - s.center.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < s.radius) {
+          // Tangential direction (perpendicular to radius)
+          const tangent = {
+            x: -dy / dist * s.direction,
+            y: dx / dist * s.direction
+          };
+          // Apply spiral force
+          player.x += tangent.x * s.strength * dt * 60; // dt*60 for frame-rate independence
+          player.y += tangent.y * s.strength * dt * 60;
+          // Clamp to within canvas
+          player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
+          player.y = Math.max(player.size/2+20, Math.min(canvas.height - player.size/2, player.y));
+        }
+      });
 
       if(player.aimFireTimer>0) player.aimFireTimer -= dt;
 
       // Enemies
       for(let i=enemies.length-1;i>=0;i--){
         const e=enemies[i];
-        if(e.type==='boss'){
-          e.x += e.speedX*dt;
-          if(e.x - e.size/2 < 0 || e.x + e.size/2 > canvas.width) e.speedX *= -1;
+        if(e.type === 'chaser'){
+          // Move toward player
+          const dx = player.x - e.x;
+          const dy = player.y - e.y;
+          const dist = Math.hypot(dx, dy);
+          if(dist > 2){
+            e.x += (dx/dist) * e.speedX * dt;
+            e.y += (dy/dist) * e.speedY * dt;
+          }
+        } else if(e.type === 'boss'){
+          // Boss movement: horizontal bounce
+          e.x += e.speedX * dt;
+          if(e.x - e.size/2 < 0 || e.x + e.size/2 > canvas.width) {
+            e.speedX *= -1;
+            e.x = Math.max(e.size/2, Math.min(canvas.width - e.size/2, e.x));
+          }
+          // Boss vertical stays at targetY
           e.y = e.targetY;
 
+          // Boss bullet attack
           e.fireTimer -= dt;
-            if(e.fireTimer <= 0){
-              enemyFire(e);
-              e.fireTimer = randRange(e.fireMin,e.fireMax);
-            }
+          if(e.fireTimer <= 0){
+            enemyFire(e);
+            e.fireTimer = randRange(e.fireMin, e.fireMax);
+          }
 
+          // Boss laser attack
           e.laserTimer -= dt;
           if(e.laserTimer <= 0 && !e.laserActive){
             e.laserActive = true;
@@ -708,16 +892,20 @@
           }
           if(e.laserActive){
             e.laserTimeLeft -= dt;
-            const laserOffset=32, laserWidth=18;
-            for(const lx of [e.x - laserOffset, e.x + laserOffset]){
-              if(
+            // Laser collision with player
+            // Two lasers: left and right of boss center
+            const laserOffset = 32;
+            const laserWidth = 18;
+            // Check collision for both lasers
+            for (let lx of [e.x - laserOffset, e.x + laserOffset]) {
+              if (
                 Math.abs(player.x - lx) < laserWidth &&
                 player.y > e.y + e.size/2 &&
                 player.y < canvas.height
-              ){
-                player.hp -= 0.5 * dt * 60;
+              ) {
+                player.hp -= 0.5 * dt * 60; // Laser deals 0.5 HP per frame (about 30 per second)
                 if(player.hp <= 0){
-                  player.hp=0;
+                  player.hp = 0;
                   endRun();
                   return;
                 }
@@ -725,19 +913,50 @@
             }
             if(e.laserTimeLeft <= 0){
               e.laserActive = false;
-              e.laserTimer = 2.5 + Math.random()*2;
+              e.laserTimer = 2.5 + Math.random() * 2;
             }
           }
         } else {
           if(e.y < e.targetY){
-            e.y += e.speedY*dt;
+            e.y += e.speedY * dt;
           } else {
-            e.x += e.speedX*dt;
-            if(e.x - e.size/2 < 0 || e.x + e.size/2 > canvas.width) e.speedX *= -1;
+            e.x += e.speedX * dt;
+            if(e.x - e.size/2 <0 || e.x + e.size/2 > canvas.width) {
+              e.speedX *= -1;
+              e.x = Math.max(e.size/2, Math.min(canvas.width - e.size/2, e.x));
+            }
             e.fireTimer -= dt;
             if(e.fireTimer <= 0){
               enemyFire(e);
-              e.fireTimer = randRange(e.fireMin,e.fireMax);
+              e.fireTimer = randRange(e.fireMin, e.fireMax);
+            }
+          }
+        }
+      }
+
+      // --- Player & Enemy Collision ---
+      for(let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if(circleCollide(player.x, player.y, player.size/2, e.x, e.y, e.size/2)) {
+          if(e.type === 'chaser'){
+            player.hp -= 3; // Chaser explodes for 3 damage
+            enemies.splice(i, 1); // Remove chaser
+            if(player.hp <= 0){
+              player.hp = 0;
+              endRun();
+              return;
+            }
+          } else {
+            player.hp -= 1;
+            e.hp -= 1;
+            if (e.hp <= 0) {
+              player.score += e.score || 10;
+              enemies.splice(i, 1);
+            }
+            if (player.hp <= 0) {
+              player.hp = 0;
+              endRun();
+              return;
             }
           }
         }
@@ -780,9 +999,9 @@
         }
         if(circleCollide(p.x,p.y,p.r||5, player.x,player.y,player.size/2)){
           enemyProjectiles.splice(i,1);
-          player.hp -= 1;
+          player.hp -= p.damage || 1;
           if(player.hp <= 0){
-            player.hp=0;
+            player.hp = 0;
             endRun();
             return;
           }
@@ -800,132 +1019,81 @@
     /****************
      * Render Logic *
      ****************/
-    const enemyImg = new Image();
-    // Enemy sprites by type
-    const enemyImgs = {
-      normal: new Image(),
-      tank:   new Image(),
-      orbiter:new Image()
-    };
-    enemyImgs.normal.src   = 'assets/enemy.gif';    // path for normal
-    enemyImgs.tank.src     = 'assets/Tank.png';     // path for tank
-    enemyImgs.orbiter.src  = 'assets/Orbitter.png ';  // path for orbiter
-    
-    enemyImg.src = 'assets/enemy.gif'; // Adjust path if different
     function render(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
 
-      // Player (ship sprite or fallback triangle)
-      if (shipImg.complete && shipImg.naturalWidth > 0){
-        const iw = shipImg.naturalWidth;
-        const ih = shipImg.naturalHeight;
-        const aspect = iw/ih;
-        let drawW, drawH;
-        if(aspect >= 1){
-          drawW = player.size;
-          drawH = player.size / aspect;
-        } else {
-          drawH = player.size;
-          drawW = player.size * aspect;
-        }
-
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-
-        // Optional slight tilt based on horizontal movement (uncomment to enable)
-        // const tilt = player.vx * 0.35; // radians
-        // ctx.translate(player.x, player.y);
-        // ctx.rotate(tilt);
-        // ctx.drawImage(shipImg, -drawW/2, -drawH/2, drawW, drawH);
-
-        // Without tilt:
-        ctx.drawImage(shipImg, player.x - drawW/2, player.y - drawH/2, drawW, drawH);
-
-        ctx.restore();
-      } else {
-        // Fallback triangle
-        ctx.fillStyle='#40d9ff';
-        ctx.beginPath();
-        ctx.moveTo(player.x, player.y - player.size/2);
-        ctx.lineTo(player.x - player.size/2, player.y + player.size/2);
-        ctx.lineTo(player.x + player.size/2, player.y + player.size/2);
-        ctx.closePath();
-        ctx.fill();
-      }
+       drawSpirals();
+      // Player
+      ctx.fillStyle='#40d9ff';
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y - player.size/2);
+      ctx.lineTo(player.x - player.size/2, player.y + player.size/2);
+      ctx.lineTo(player.x + player.size/2, player.y + player.size/2);
+      ctx.closePath();
+      ctx.fill();
 
       // Enemies
       enemies.forEach(e=>{
-        if(e.type === 'boss'){
-          if (bossImg.complete && bossImg.naturalWidth > 0) {
-            ctx.save();
-            ctx.shadowColor = '#ff00ff';
-            ctx.shadowBlur = 24;
-            ctx.drawImage(bossImg, e.x - e.size/2, e.y - e.size/2, e.size, e.size);
-            ctx.shadowBlur = 0;
-            ctx.restore();
-          } else {
-            ctx.save();
-            ctx.shadowColor = '#ff00ff';
-            ctx.shadowBlur = 24;
-            ctx.fillStyle = '#a100ff';
-            ctx.beginPath();
-            ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.restore();
-          }
+        if(e.type === 'chaser'){
+          ctx.save();
+          ctx.shadowColor = '#ffb300';
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = '#ffb300';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#fff200';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size/2-6, 0, Math.PI*2);
+          ctx.stroke();
+          ctx.restore();
+        } else if(e.type === 'boss'){
+          // Remove Boss.png skin, always use fallback purple circle
+          ctx.save();
+          ctx.shadowColor = '#ff00ff';
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = '#a100ff';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.restore();
+
           // Boss HP bar
           ctx.fillStyle='#111';
           ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 16, e.size, 10);
           ctx.fillStyle='#ff4dff';
           ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 16, e.size*(e.hp/e.maxHp), 10);
-          // Boss laser
+
+          // Boss laser render
           if(e.laserActive){
-            const laserOffset=32, laserWidth=18;
+            const laserOffset = 32;
+            const laserWidth = 18;
             ctx.save();
-            ctx.globalAlpha=0.55;
-            ctx.fillStyle='#fffb00';
-            for(const lx of [e.x - laserOffset, e.x + laserOffset]){
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = '#fffb00';
+            for(let lx of [e.x - laserOffset, e.x + laserOffset]){
               ctx.fillRect(lx - laserWidth/2, e.y + e.size/2, laserWidth, canvas.height - (e.y + e.size/2));
             }
             ctx.restore();
           }
         } else {
-          // Non-boss enemies (normal, tank, orbiter)
-let img = enemyImgs[e.type]; // picks correct image for type
-if (img && img.complete && img.naturalWidth > 0) {
-  const iw = img.naturalWidth;
-  const ih = img.naturalHeight;
-  const aspect = iw / ih;
-  let drawW, drawH;
-  if (aspect >= 1) {
-    drawW = e.size;
-    drawH = e.size / aspect;
-  } else {
-    drawH = e.size;
-    drawW = e.size * aspect;
-  }
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, e.x - drawW/2, e.y - drawH/2, drawW, drawH);
-  ctx.restore();
-} else {
-  // Fallback triangle if image not loaded yet
-  ctx.fillStyle = e.type==='tank' ? '#b05bff' : (e.type==='orbiter' ? '#ffd84d' : '#ff4d4d');
-  ctx.beginPath();
-  ctx.moveTo(e.x, e.y - e.size/2);
-  ctx.lineTo(e.x - e.size/2, e.y + e.size/2);
-  ctx.lineTo(e.x + e.size/2, e.y + e.size/2);
-  ctx.closePath();
-  ctx.fill();
-}
+          ctx.fillStyle = e.type==='tank' ? '#b05bff' : (e.type==='orbiter' ? '#ffd84d' : '#ff4d4d');
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y - e.size/2);
+          ctx.lineTo(e.x - e.size/2, e.y + e.size/2);
+          ctx.lineTo(e.x + e.size/2, e.y + e.size/2);
+          ctx.closePath();
+          ctx.fill();
 
           if(e.hp < (e.type==='tank'?3 : e.type==='orbiter'?2:1)){
             ctx.fillStyle='#111';
             ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size, 5);
           }
-          ctx.fillStyle='#ff3030';
-            const maxHP = e.type==='tank'?3 : e.type==='orbiter'?2:1;
+          ctx.fillStyle='#36d4ff';
+          const maxHP = e.type==='tank'?3 : e.type==='orbiter'?2:1;
           ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size*(e.hp/maxHP), 5);
         }
       });
@@ -965,6 +1133,15 @@ if (img && img.complete && img.naturalWidth > 0) {
     rebuildPills();
     updateHUD();
     requestAnimationFrame(loop);
+
+    // Start background music after first user interaction
+    function handleFirstUserInput() {
+      startGame();
+      window.removeEventListener('pointerdown', handleFirstUserInput);
+      window.removeEventListener('keydown', handleFirstUserInput);
+    }
+    window.addEventListener('pointerdown', handleFirstUserInput);
+    window.addEventListener('keydown', handleFirstUserInput);
   </script>
 </body>
 </html>
