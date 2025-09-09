@@ -275,13 +275,18 @@
       enemy:{
         normal:{ size:40, speedY:90, horizSpeed:160, fireMin:1.2, fireMax:2.4, hp:1, bulletSpeed:300, score:10 },
         tank:{ size:54, speedY:60, horizSpeed:110, fireMin:1.4, fireMax:2.2, hp:3, bulletSpeed:330, score:15 },
-        orbiter:{ size:45, speedY:85, horizSpeed:130, fireMin:1.6, fireMax:3.0, hp:2, bulletSpeed:300, score:18, burstCount:5 }
+        orbiter:{ size:45, speedY:85, horizSpeed:130, fireMin:1.6, fireMax:3.0, hp:2, bulletSpeed:300, score:18, burstCount:5 },
+        boss:{
+          size:110, speedY:55, horizSpeed:90, fireMin:1.2, fireMax:2.0, hp:50, bulletSpeed:260, score:120
+        }
       },
       stage:{
         baseEnemyCount:5,
         enemyCountGrowth:2,
         tankUnlock:3,
-        orbiterUnlock:5
+        orbiterUnlock:5,
+        bossStart:7,
+        bossEvery:5
       },
       powerUpsPerDraft:3
     };
@@ -329,6 +334,34 @@
 
     function spawnStageEnemies(){
       enemies.length = 0;
+      // Boss logic
+      if (stage >= CONFIG.stage.bossStart && ((stage - CONFIG.stage.bossStart) % CONFIG.stage.bossEvery === 0)) {
+        // Boss stage
+        let bossCount = 1 + Math.floor((stage - CONFIG.stage.bossStart) / CONFIG.stage.bossEvery);
+        for (let i = 0; i < bossCount; i++) {
+          const def = CONFIG.enemy.boss;
+          enemies.push({
+            type: 'boss',
+            x: canvas.width / (bossCount + 1) * (i + 1),
+            y: 80,
+            size: def.size,
+            targetY: 120,
+            speedY: def.speedY,
+            speedX: (Math.random() < 0.5 ? -1 : 1) * def.horizSpeed,
+            fireTimer: randRange(def.fireMin, def.fireMax),
+            fireMin: def.fireMin, fireMax: def.fireMax,
+            hp: def.hp,
+            maxHp: def.hp,
+            bulletSpeed: def.bulletSpeed,
+            score: def.score,
+            laserTimer: 2.5 + Math.random() * 2, // Laser attack timer
+            laserActive: false,
+            laserDuration: 0.7
+          });
+        }
+        return;
+      }
+      // Normal enemies
       const count = CONFIG.stage.baseEnemyCount + (stage-1)*CONFIG.stage.enemyCountGrowth;
       for(let i=0;i<count;i++){
         let type = 'normal';
@@ -565,6 +598,19 @@
               r:5
             });
         }
+      } else if(e.type==='boss'){
+        // Boss fires 3 bullets in a spread
+        const spread = 0.28;
+        for(let i=-1;i<=1;i++){
+          const angle = i * spread;
+          enemyProjectiles.push({
+            x: e.x,
+            y: e.y + e.size/2 - 10,
+            vx: e.bulletSpeed * Math.sin(angle),
+            vy: e.bulletSpeed * Math.cos(angle),
+            r: 10
+          });
+        }
       }
     }
 
@@ -605,15 +651,63 @@
       // Enemies
       for(let i=enemies.length-1;i>=0;i--){
         const e=enemies[i];
-        if(e.y < e.targetY){
-          e.y += e.speedY * dt;
-        } else {
+        if(e.type === 'boss'){
+          // Boss movement: horizontal bounce
           e.x += e.speedX * dt;
-          if(e.x - e.size/2 <0 || e.x + e.size/2 > canvas.width) e.speedX *= -1;
+          if(e.x - e.size/2 < 0 || e.x + e.size/2 > canvas.width) e.speedX *= -1;
+          // Boss vertical stays at targetY
+          e.y = e.targetY;
+
+          // Boss bullet attack
           e.fireTimer -= dt;
           if(e.fireTimer <= 0){
             enemyFire(e);
             e.fireTimer = randRange(e.fireMin, e.fireMax);
+          }
+
+          // Boss laser attack
+          e.laserTimer -= dt;
+          if(e.laserTimer <= 0 && !e.laserActive){
+            e.laserActive = true;
+            e.laserTimeLeft = e.laserDuration;
+          }
+          if(e.laserActive){
+            e.laserTimeLeft -= dt;
+            // Laser collision with player
+            // Two lasers: left and right of boss center
+            const laserOffset = 32;
+            const laserWidth = 18;
+            // Check collision for both lasers
+            for (let lx of [e.x - laserOffset, e.x + laserOffset]) {
+              if (
+                Math.abs(player.x - lx) < laserWidth &&
+                player.y > e.y + e.size/2 &&
+                player.y < canvas.height
+              ) {
+                player.hp -= 0.5 * dt * 60; // Laser deals 0.5 HP per frame (about 30 per second)
+                if(player.hp <= 0){
+                  player.hp = 0;
+                  endRun();
+                  return;
+                }
+              }
+            }
+            if(e.laserTimeLeft <= 0){
+              e.laserActive = false;
+              e.laserTimer = 2.5 + Math.random() * 2;
+            }
+          }
+        } else {
+          if(e.y < e.targetY){
+            e.y += e.speedY * dt;
+          } else {
+            e.x += e.speedX * dt;
+            if(e.x - e.size/2 <0 || e.x + e.size/2 > canvas.width) e.speedX *= -1;
+            e.fireTimer -= dt;
+            if(e.fireTimer <= 0){
+              enemyFire(e);
+              e.fireTimer = randRange(e.fireMin, e.fireMax);
+            }
           }
         }
       }
@@ -689,21 +783,53 @@
 
       // Enemies
       enemies.forEach(e=>{
-        ctx.fillStyle = e.type==='tank' ? '#b05bff' : (e.type==='orbiter' ? '#ffd84d' : '#ff4d4d');
-        ctx.beginPath();
-        ctx.moveTo(e.x, e.y - e.size/2);
-        ctx.lineTo(e.x - e.size/2, e.y + e.size/2);
-        ctx.lineTo(e.x + e.size/2, e.y + e.size/2);
-        ctx.closePath();
-        ctx.fill();
+        if(e.type === 'boss'){
+          // Boss: big purple
+          ctx.save();
+          ctx.shadowColor = '#ff00ff';
+          ctx.shadowBlur = 24;
+          ctx.fillStyle = '#a100ff';
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.restore();
 
-        if(e.hp < (e.type==='tank'?3 : e.type==='orbiter'?2:1)){
+          // Boss HP bar
           ctx.fillStyle='#111';
-          ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size, 5);
+          ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 16, e.size, 10);
+          ctx.fillStyle='#ff4dff';
+          ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 16, e.size*(e.hp/e.maxHp), 10);
+
+          // Boss laser render
+          if(e.laserActive){
+            const laserOffset = 32;
+            const laserWidth = 18;
+            ctx.save();
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = '#fffb00';
+            for(let lx of [e.x - laserOffset, e.x + laserOffset]){
+              ctx.fillRect(lx - laserWidth/2, e.y + e.size/2, laserWidth, canvas.height - (e.y + e.size/2));
+            }
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = e.type==='tank' ? '#b05bff' : (e.type==='orbiter' ? '#ffd84d' : '#ff4d4d');
+          ctx.beginPath();
+          ctx.moveTo(e.x, e.y - e.size/2);
+          ctx.lineTo(e.x - e.size/2, e.y + e.size/2);
+          ctx.lineTo(e.x + e.size/2, e.y + e.size/2);
+          ctx.closePath();
+          ctx.fill();
+
+          if(e.hp < (e.type==='tank'?3 : e.type==='orbiter'?2:1)){
+            ctx.fillStyle='#111';
+            ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size, 5);
+          }
+          ctx.fillStyle='#36d4ff';
+          const maxHP = e.type==='tank'?3 : e.type==='orbiter'?2:1;
+          ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size*(e.hp/maxHP), 5);
         }
-        ctx.fillStyle='#36d4ff';
-        const maxHP = e.type==='tank'?3 : e.type==='orbiter'?2:1;
-        ctx.fillRect(e.x - e.size/2, e.y - e.size/2 - 8, e.size*(e.hp/maxHP), 5);
       });
 
       // Player bullets
