@@ -628,6 +628,21 @@
     const bgMusic = new Audio('sounds/bgmusic.mp3');
     bgMusic.loop = true;
 
+    // Try to autoplay on load (will work if user interacted on menu)
+    bgMusic.play().catch(() => {
+      // If autoplay fails, start on first user interaction
+      function startBGMusic() {
+        if (bgMusic.paused) {
+          bgMusic.currentTime = 0;
+          bgMusic.play();
+        }
+        window.removeEventListener('pointerdown', startBGMusic);
+        window.removeEventListener('keydown', startBGMusic);
+      }
+      window.addEventListener('pointerdown', startBGMusic);
+      window.addEventListener('keydown', startBGMusic);
+    });
+
     function endRun(){
       gameOver=true;
       document.getElementById('finalStage').textContent=stage;
