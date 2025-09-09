@@ -403,6 +403,7 @@
           type='tank';
         }
         const def = CONFIG.enemy[type];
+<<<<<<< Updated upstream
         enemies.push({
           type,
           x:60 + Math.random()*(canvas.width-120),
@@ -410,6 +411,36 @@
           size:def.size,
           targetY:40 + Math.random()*(canvas.height*0.28),
           speedY:def.speedY,
+=======
+        // Make enemies attack faster as stage increases
+        const fireMin = Math.max(def.fireMin * Math.pow(0.96, stage-1), 0.3);
+        const fireMax = Math.max(def.fireMax * Math.pow(0.96, stage-1), 0.5);
+        if(type === 'chaser'){
+          const def = CONFIG.enemy.chaser;
+          // Increase speed by 0.5 per stage
+          const speedY = def.speedY + (stage - 1) * 0.5;
+          const speedX = def.horizSpeed + (stage - 1) * 0.5;
+          enemies.push({
+            type,
+            x: 60 + Math.random()*(canvas.width-120),
+            y: -(Math.random()*200 + 40),
+            size: def.size,
+            targetY: 40 + Math.random()*(canvas.height*0.28),
+            speedY: speedY,
+            speedX: speedX,
+            hp: def.hp,
+            score: def.score,
+            chasing: true
+          });
+        } else {
+          enemies.push({
+            type,
+            x: 60 + Math.random()*(canvas.width-120),
+            y: -(Math.random()*200 + 40),
+            size:def.size,
+            targetY: 40 + Math.random()*(canvas.height*0.28),
+            speedY:def.speedY,
+>>>>>>> Stashed changes
             speedX:(Math.random()<0.5?-1:1)*def.horizSpeed,
           fireTimer:randRange(def.fireMin,def.fireMax),
           fireMin:def.fireMin, fireMax:def.fireMax,
