@@ -260,6 +260,9 @@
     const canvas = document.getElementById('gameCanvas');
     const gameArea = document.getElementById('gameArea');
     const ctx = canvas.getContext('2d');
+    // Load Boss image from assets folder
+    const bossImg = new Image();
+    bossImg.src = 'assets/Boss.png';
     function resize() {
       canvas.width = gameArea.clientWidth;
       canvas.height = gameArea.clientHeight;
@@ -410,7 +413,9 @@
       { id:'hyper_barrels', name:'Hyper Barrels', rarity:'uncommon', maxStacks:3, desc:'+18% Bullet Speed', apply(){ player.mods.bulletSpeedPct += 0.18; computeEffective(); } },
       { id:'multi_emitter', name:'Multi Emitter', rarity:'rare', maxStacks:1, desc:'Shoot +2 extra spread shots', apply(){ player.mods.multiShot = true; } },
       { id:'phase_rounds', name:'Phase Rounds', rarity:'rare', maxStacks:1, desc:'Projectiles pierce one enemy', apply(){ player.mods.pierce = true; } },
-      { id:'overdrive_matrix', name:'Overdrive Matrix', rarity:'epic', maxStacks:1, desc:'+25% Speed & -20% Fire Interval', apply(){ player.mods.speedPct += .25; player.mods.fireRateReductionPct += .20; computeEffective(); } }
+      { id:'overdrive_matrix', name:'Overdrive Matrix', rarity:'epic', maxStacks:1, desc:'+25% Speed & -20% Fire Interval', apply(){ player.mods.speedPct += .25; player.mods.fireRateReductionPct += .20; computeEffective(); } },
+      // New Power-Up: Extra Projectile
+      { id:'extra_projectile', name:'Extra Projectile', rarity:'uncommon', maxStacks:3, desc:'Shoot +1 projectile', apply(){ player.mods.extraProjectiles = (player.mods.extraProjectiles||0) + 1; } }
     ];
     const rarityWeights = { common:60, uncommon:25, rare:12, epic:3 };
 
@@ -552,21 +557,43 @@
       player.aimFireTimer = player.effective.fireInterval;
     }
     function firePlayerProjectiles(){
-      const makeBullet=(angle=0)=>{
+      const extra = player.mods.extraProjectiles || 0;
+      let baseAngles = [];
+      if(player.mods.multiShot){
+        baseAngles = [-0.18, 0, 0.18];
+      } else {
+        baseAngles = [0];
+      }
+      // Add extra projectiles, spread evenly
+      const total = baseAngles.length + extra;
+      let spread = 0.36; // total spread angle in radians
+      if (total > 1) {
+        for(let i=0; i<total; i++){
+          let angle = -spread/2 + (spread/(total-1))*i;
+          projectiles.push({
+            x:player.x,
+            y:player.y - player.size/2,
+            vx:player.effective.bulletSpeed*Math.sin(angle),
+            vy:-player.effective.bulletSpeed*Math.cos(angle),
+            r:6,
+            damage:player.effective.damage,
+            pierce:player.mods.pierce,
+            hits:0
+          });
+        }
+      } else {
+        // Only one projectile
         projectiles.push({
           x:player.x,
           y:player.y - player.size/2,
-          vx:player.effective.bulletSpeed*Math.sin(angle),
-          vy:-player.effective.bulletSpeed*Math.cos(angle),
+          vx:0,
+          vy:-player.effective.bulletSpeed,
           r:6,
           damage:player.effective.damage,
           pierce:player.mods.pierce,
           hits:0
         });
-      };
-      if(player.mods.multiShot){
-        makeBullet(-0.18); makeBullet(0); makeBullet(0.18);
-      } else makeBullet(0);
+      }
     }
 
     /*****************
@@ -784,16 +811,32 @@
       // Enemies
       enemies.forEach(e=>{
         if(e.type === 'boss'){
-          // Boss: big purple
-          ctx.save();
-          ctx.shadowColor = '#ff00ff';
-          ctx.shadowBlur = 24;
-          ctx.fillStyle = '#a100ff';
-          ctx.beginPath();
-          ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.restore();
+          // Boss: draw Boss.png centered from assets folder
+          if (bossImg.complete && bossImg.naturalWidth > 0) {
+            ctx.save();
+            ctx.shadowColor = '#ff00ff';
+            ctx.shadowBlur = 24;
+            ctx.drawImage(
+              bossImg,
+              e.x - e.size/2,
+              e.y - e.size/2,
+              e.size,
+              e.size
+            );
+            ctx.shadowBlur = 0;
+            ctx.restore();
+          } else {
+            // fallback: purple circle
+            ctx.save();
+            ctx.shadowColor = '#ff00ff';
+            ctx.shadowBlur = 24;
+            ctx.fillStyle = '#a100ff';
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.size/2, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.restore();
+          }
 
           // Boss HP bar
           ctx.fillStyle='#111';
