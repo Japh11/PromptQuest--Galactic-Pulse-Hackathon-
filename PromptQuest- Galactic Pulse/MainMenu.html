@@ -40,5 +40,32 @@
       <button class="menu-btn" onclick="window.location.href='GameSpace.html'">Start</button>
     </nav>
   </div>
+
+  <script>
+    // Play main menu background music, looped, attempt autoplay
+    const menuMusic = new Audio('sounds/mainmenubgmusic.mp3');
+    menuMusic.loop = true;
+
+    // Try to autoplay immediately
+    menuMusic.play().catch(() => {
+      // If autoplay fails, fallback to user interaction
+      function startMenuMusic() {
+        if (menuMusic.paused) {
+          menuMusic.currentTime = 0;
+          menuMusic.play();
+        }
+        window.removeEventListener('pointerdown', startMenuMusic);
+        window.removeEventListener('keydown', startMenuMusic);
+      }
+      window.addEventListener('pointerdown', startMenuMusic);
+      window.addEventListener('keydown', startMenuMusic);
+    });
+
+    // Stop music when leaving menu (e.g., clicking Start)
+    document.querySelector('.menu-btn').addEventListener('click', () => {
+      menuMusic.pause();
+      menuMusic.currentTime = 0;
+    });
+  </script>
 </body>
 </html>

@@ -9,7 +9,7 @@ body {
               url("assets/UnderPressureBG.png") no-repeat center top fixed;
   background-size: cover;  /* fill screen */
   background-position: center top; /* align at the top center */
-
+  user-select: none;
   font-family: 'Orbitron', sans-serif;
 }
 
@@ -22,6 +22,7 @@ body {
   text-shadow: 0 0 10px #000000, 0 0 20px #000000, 0 0 40px #070707;
   letter-spacing: 3px;
   animation: pulse-glow 2s infinite;
+  user-select: none;
 }
 
 /* Buttons */
@@ -35,6 +36,7 @@ body {
   border-radius: 0.75rem;
   box-shadow: 0 0 10px #3b82f6, 0 0 20px #ffd900;
   transition: transform 0.2s, box-shadow 0.2s;
+  user-select: none;
 }
 
 .menu-btn:hover {
