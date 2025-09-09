@@ -270,72 +270,6 @@
     resize();
     window.addEventListener('resize', resize);
 
-
-    /**********************************
-     * Underwater Spiral Current Start *
-     **********************************/
-    // Spiral Current System
-    let spiralCurrents = [];
-    let nextSpiralIn = 120; // frames until next spawn
-
-    function spawnRandomSpiral() {
-      const minRadius = 60, maxRadius = 180;
-      const minStrength = 8, maxStrength = 18;
-      const minTTL = 180, maxTTL = 360; // 3-6 seconds
-
-      // Random center, not too close to the edge
-      const margin = maxRadius + 30;
-      const x = Math.random() * (canvas.width - 2 * margin) + margin;
-      const y = Math.random() * (canvas.height - 2 * margin) + margin;
-      const radius = Math.random() * (maxRadius - minRadius) + minRadius;
-      const strength = Math.random() * (maxStrength - minStrength) + minStrength;
-      const direction = Math.random() < 0.5 ? 1 : -1;
-      const ttl = Math.random() * (maxTTL - minTTL) + minTTL;
-
-      spiralCurrents.push({
-        active: true,
-        center: { x, y },
-        radius,
-        strength,
-        direction,
-        ttl
-      });
-    }
-
-    function drawSpirals() {
-      spiralCurrents.forEach(s => {
-        if (!s.active) return;
-        ctx.save();
-        ctx.globalAlpha = 0.17;
-        ctx.beginPath();
-        ctx.arc(s.center.x, s.center.y, s.radius, 0, 2 * Math.PI);
-        ctx.fillStyle = "#49dbe7";
-        ctx.fill();
-        ctx.globalAlpha = 1;
-
-        // Draw spiral arrows
-        ctx.strokeStyle = "#197fa1";
-        ctx.lineWidth = 3;
-        for (let a = 0; a < 2 * Math.PI; a += Math.PI / 3) {
-          let r = s.radius * 0.7;
-          let x = s.center.x + r * Math.cos(a);
-          let y = s.center.y + r * Math.sin(a);
-          let angle = a + (s.direction * Math.PI / 2.5);
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(
-            x + 25 * Math.cos(angle),
-            y + 25 * Math.sin(angle)
-          );
-          ctx.stroke();
-        }
-        ctx.restore();
-      });
-    }
-    /********************************
-     * Underwater Spiral Current End *
-     ********************************/
-
     /********************
      * Core State Model *
      ********************/
@@ -821,38 +755,6 @@
       player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
       player.y = Math.max(player.size/2+20, Math.min(canvas.height - player.size/2, player.y));
 
-       nextSpiralIn--;
-      if (nextSpiralIn <= 0) {
-        spawnRandomSpiral();
-        nextSpiralIn = Math.random() * 80 + 80; // next in 1.3s to 2.7s
-      }
-      // Update TTL and remove expired
-      spiralCurrents.forEach(s => { s.ttl--; });
-      spiralCurrents = spiralCurrents.filter(s => s.ttl > 0);
-
-      // Apply spiral force to player
-      spiralCurrents.forEach(s => {
-        if (!s.active) return;
-        // Distance to spiral center
-        const dx = player.x - s.center.x;
-        const dy = player.y - s.center.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-
-        if (dist < s.radius) {
-          // Tangential direction (perpendicular to radius)
-          const tangent = {
-            x: -dy / dist * s.direction,
-            y: dx / dist * s.direction
-          };
-          // Apply spiral force
-          player.x += tangent.x * s.strength * dt * 60; // dt*60 for frame-rate independence
-          player.y += tangent.y * s.strength * dt * 60;
-          // Clamp to within canvas
-          player.x = Math.max(player.size/2, Math.min(canvas.width - player.size/2, player.x));
-          player.y = Math.max(player.size/2+20, Math.min(canvas.height - player.size/2, player.y));
-        }
-      });
-
       if(player.aimFireTimer>0) player.aimFireTimer -= dt;
 
       // Enemies
@@ -1022,7 +924,6 @@
     function render(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
 
-       drawSpirals();
       // Player
       ctx.fillStyle='#40d9ff';
       ctx.beginPath();
