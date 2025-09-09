@@ -48,8 +48,22 @@
     function spawnEnemies(count) {
       enemies = [];
       for (let i = 0; i < count; i++) {
-        if (stage > 3 && Math.random() < 0.4) {
-          // New tougher enemy type
+        if (stage > 5 && Math.random() < 0.3) {
+          // Orbiter enemy (appears after stage 5)
+          enemies.push({
+            type: "orbiter",
+            x: Math.random() * (canvas.width - 100) + 50,
+            y: -Math.random() * 200,
+            size: 45,
+            color: "yellow",
+            speedX: (Math.random() < 0.5 ? -1 : 1) * 1.2,
+            speedY: 1.5,
+            targetY: Math.random() * (canvas.height / 3) + 50,
+            shootCooldown: Math.random() * 100 + 80,
+            hp: 2
+          });
+        } else if (stage > 3 && Math.random() < 0.4) {
+          // Tank enemy
           enemies.push({
             type: "tank",
             x: Math.random() * (canvas.width - 100) + 50,
@@ -112,7 +126,7 @@
     function updateProjectiles() {
       projectiles.forEach((p) => { p.y -= p.speed; });
       enemyProjectiles.forEach((p) => {
-        p.x += p.dx; // allow diagonal bullets
+        p.x += p.dx; 
         p.y += p.dy;
       });
 
@@ -158,11 +172,21 @@
             if (enemy.type === "normal") {
               enemyProjectiles.push({ x: enemy.x, y: enemy.y + enemy.size / 2, dx: 0, dy: 5 });
             } else if (enemy.type === "tank") {
-              // Shoots 2 diagonal bullets
               enemyProjectiles.push({ x: enemy.x - 10, y: enemy.y + enemy.size / 2, dx: -2, dy: 5 });
               enemyProjectiles.push({ x: enemy.x + 10, y: enemy.y + enemy.size / 2, dx: 2, dy: 5 });
+            } else if (enemy.type === "orbiter") {
+              // Shoot 5 bullets in circular pattern
+              for (let a = 0; a < 360; a += 72) {
+                let rad = (a * Math.PI) / 180;
+                enemyProjectiles.push({
+                  x: enemy.x,
+                  y: enemy.y,
+                  dx: Math.cos(rad) * 3,
+                  dy: Math.sin(rad) * 3
+                });
+              }
             }
-            enemy.shootCooldown = Math.random() * 100 + 50;
+            enemy.shootCooldown = Math.random() * 100 + 80;
           }
         }
       });
@@ -212,7 +236,7 @@
         if (enemies.length === 0) {
           stage++;
           stageActive = false;
-          stageMessageTime = 120; // 2 seconds at ~60fps
+          stageMessageTime = 120; 
         }
       } else {
         drawShip();
@@ -220,7 +244,7 @@
         stageMessageTime--;
 
         if (stageMessageTime <= 0) {
-          spawnEnemies(5 + stage * 2); // harder enemies each stage
+          spawnEnemies(5 + stage * 2); 
           stageActive = true;
         }
       }
@@ -242,8 +266,7 @@
       if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = false;
     });
 
-    // Start first stage message
-    stageMessageTime = 120; // 2 seconds
+    stageMessageTime = 120;
     stageActive = false;
 
     gameLoop();
