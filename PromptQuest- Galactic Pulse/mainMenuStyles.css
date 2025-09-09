@@ -1,0 +1,50 @@
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #1f2937; /* Tailwind's bg-gray-800 */
+  background-size: cover;
+  background-position: center;
+  background-image: linear-gradient(to right, #111827, #000000); /* fallback gradient */
+  font-family: 'Orbitron', sans-serif; /* cool retro font */
+}
+
+/* Game Title */
+.game-title {
+  font-size: 4rem;
+  font-weight: 900;
+  color: #38bdf8; /* Tailwind's sky-400 */
+  text-shadow: 0 0 10px #38bdf8, 0 0 20px #0ea5e9, 0 0 40px #0284c7;
+  letter-spacing: 3px;
+  animation: pulse-glow 2s infinite;
+}
+
+/* Buttons */
+.menu-btn {
+  padding: 12px 40px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: white;
+  background: linear-gradient(90deg, #9333ea, #3b82f6);
+  border: none;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  box-shadow: 0 0 10px #3b82f6, 0 0 20px #9333ea;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.menu-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 20px #3b82f6, 0 0 40px #9333ea;
+}
+
+/* Animation for glowing title */
+@keyframes pulse-glow {
+  0%, 100% {
+    text-shadow: 0 0 10px #38bdf8, 0 0 20px #0ea5e9, 0 0 40px #0284c7;
+  }
+  50% {
+    text-shadow: 0 0 20px #38bdf8, 0 0 40px #0ea5e9, 0 0 80px #0284c7;
+  }
+}

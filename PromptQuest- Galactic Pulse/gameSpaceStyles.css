@@ -1,0 +1,35 @@
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+}
+
+canvas {
+  display: block;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(circle at center, #0f172a, #000);
+  height: 100vh;
+  overflow: hidden;
+}
+
+#gameArea {
+  width: 80vw;   /* Game box width */
+  height: 80vh;  /* Game box height */
+  border: 3px solid cyan;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
