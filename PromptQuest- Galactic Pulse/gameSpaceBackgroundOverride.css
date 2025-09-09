@@ -1,0 +1,16 @@
+/* Override outer (outside border) background */
+html, body {
+  background: #000 url('assets/backgrounds/out.gif') center center / cover no-repeat fixed !important;
+}
+
+/* Override inner (inside border) playfield background */
+#gameCanvas {
+  background: #000 url('assets/backgrounds/in.png') center center / cover no-repeat !important;
+  image-rendering: pixelated; /* remove if you prefer smooth scaling */
+}
+
+/* If you want the GIF to tile instead:
+#gameCanvas {
+  background: #000 url('assets/in.gif') top left / auto repeat !important;
+}
+*/
