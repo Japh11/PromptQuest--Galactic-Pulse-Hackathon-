@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Main Menu</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="mainMenuStyles.css">
 </head>
 <body class="flex justify-center items-center min-h-screen">
@@ -13,9 +15,22 @@
     <nav class="menu-buttons mt-8">
         <button class="menu-btn" onclick="window.location.href='GameSpace.html'">Start Game</button>
     </nav>
+    <p id="bestLine" class="menu-best" style="display:none;"></p>
+    <p class="menu-controls">WASD / Arrows to move &bull; Hold Click or Space to shoot &bull; Esc to pause</p>
   </div>
 
   <script>
+    // Show the saved best score from earlier runs
+    try {
+      const best = Number(localStorage.getItem('gp_highscore')) || 0;
+      const bestStage = Number(localStorage.getItem('gp_beststage')) || 0;
+      if (best > 0) {
+        const el = document.getElementById('bestLine');
+        el.textContent = 'Best score: ' + best + (bestStage ? '  •  Best stage: ' + bestStage : '');
+        el.style.display = 'block';
+      }
+    } catch (e) {}
+
     // Play main menu background music, looped, attempt autoplay
     const menuMusic = new Audio('sounds/mainmenubgmusic.mp3');
     menuMusic.loop = true;
