@@ -57,3 +57,21 @@ body {
     text-shadow: 0 0 20px #38bdf8, 0 0 40px #0ea5e9, 0 0 80px #0284c7;
   }
 }
+
+/* Best score and controls under the Start button */
+.menu-best {
+  margin-top: 1.5rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #ffd900;
+  text-shadow: 0 0 8px #00224e;
+  letter-spacing: 1px;
+}
+.menu-controls {
+  margin-top: 0.75rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  color: #dff9ff;
+  opacity: 0.75;
+  text-shadow: 0 0 6px #00224e;
+}
